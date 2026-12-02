@@ -1,24 +1,62 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AlertSeverity, AlertStatus } from "../types";
 import AlertList from "../components/AlertList";
 import Card from "../components/Card";
-import { ALERTS } from "../data/alerts";
+import { deriveAlerts } from "../utils/alerts";
+import { useLoans } from "../hooks/useLoans";
 import { Select } from "../components/Filters";
 import EmptyState from "../components/EmptyState";
+
+export const RESOLVED_ALERTS_KEY = "loanlens.resolvedAlerts.v1";
+
+type AlertOverrides = { resolved: string[]; reopened: string[] };
+
+function loadOverrides(): AlertOverrides {
+  try {
+    const raw = localStorage.getItem(RESOLVED_ALERTS_KEY);
+    if (!raw) return { resolved: [], reopened: [] };
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return { resolved: [], reopened: [] };
+    const p = parsed as Partial<AlertOverrides>;
+    return {
+      resolved: Array.isArray(p.resolved) ? p.resolved.filter((x): x is string => typeof x === "string") : [],
+      reopened: Array.isArray(p.reopened) ? p.reopened.filter((x): x is string => typeof x === "string") : []
+    };
+  } catch {
+    return { resolved: [], reopened: [] };
+  }
+}
 
 export default function Alerts() {
   const [status, setStatus] = useState<AlertStatus>("OPEN");
   const [severity, setSeverity] = useState<"ALL" | AlertSeverity>("ALL");
   const [assignee, setAssignee] = useState<"ALL" | "Loan Officer" | "Credit Risk" | "Compliance">("ALL");
+  const [overrides, setOverrides] = useState<AlertOverrides>(loadOverrides);
 
-  const [resolved, setResolved] = useState<Record<string, boolean>>({});
+  // Alerts are derived from the merged portfolio (built-in + CSV-imported),
+  // so imported loans generate alerts too. With no custom loans this is
+  // identical to the static ALERTS list.
+  const { loans } = useLoans();
+  const baseAlerts = useMemo(() => deriveAlerts(loans), [loans]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RESOLVED_ALERTS_KEY, JSON.stringify(overrides));
+    } catch {
+      // Storage unavailable: keep the in-memory state.
+    }
+  }, [overrides]);
 
   const merged = useMemo(() => {
-    return ALERTS.map((a) => ({
+    return baseAlerts.map((a) => ({
       ...a,
-      status: resolved[a.id] ? "RESOLVED" : a.status
+      status: overrides.reopened.includes(a.id)
+        ? ("OPEN" as AlertStatus)
+        : overrides.resolved.includes(a.id) || a.status === "RESOLVED"
+          ? ("RESOLVED" as AlertStatus)
+          : a.status
     }));
-  }, [resolved]);
+  }, [overrides, baseAlerts]);
 
   const filtered = useMemo(() => {
     return merged
@@ -27,6 +65,18 @@ export default function Alerts() {
       .filter((a) => (assignee === "ALL" ? true : a.assignee === assignee))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [merged, status, severity, assignee]);
+
+  const resolve = (id: string) =>
+    setOverrides((o) => ({
+      resolved: o.resolved.includes(id) ? o.resolved : [...o.resolved, id],
+      reopened: o.reopened.filter((x) => x !== id)
+    }));
+
+  const reopen = (id: string) =>
+    setOverrides((o) => ({
+      resolved: o.resolved.filter((x) => x !== id),
+      reopened: o.reopened.includes(id) ? o.reopened : [...o.reopened, id]
+    }));
 
   return (
     <div className="space-y-6">
@@ -51,9 +101,9 @@ export default function Alerts() {
       </Card>
 
       {filtered.length === 0 ? (
-        <EmptyState title="No alerts match these filters" body="Try changing status, severity, or assignee to see demo alerts." />
+        <EmptyState title="No alerts match these filters" body="Try changing status, severity, or assignee to see more alerts." />
       ) : (
-        <AlertList alerts={filtered} onResolve={(id) => setResolved((r) => ({ ...r, [id]: true }))} />
+        <AlertList alerts={filtered} onResolve={resolve} onReopen={reopen} />
       )}
     </div>
   );

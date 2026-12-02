@@ -1,9 +1,29 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { clsx } from "clsx";
 
 export default function TopNav() {
   const loc = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? "";
+  const [value, setValue] = useState(urlQuery);
+
+  // Keep the input in sync when the URL changes elsewhere (e.g. Clear on
+  // the dashboard, or a highlight link).
+  useEffect(() => {
+    setValue(urlQuery);
+  }, [urlQuery]);
+
+  const goToSearch = (q: string, replace: boolean) => {
+    const trimmed = q.trim();
+    if (trimmed) {
+      navigate(`/?q=${encodeURIComponent(trimmed)}`, { replace });
+    } else {
+      navigate("/", { replace });
+    }
+  };
 
   return (
     <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
@@ -17,14 +37,26 @@ export default function TopNav() {
         </Link>
 
         <div className="hidden flex-1 items-center md:flex">
-          <div className="relative w-full max-w-xl">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <form
+            className="relative w-full max-w-xl"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              goToSearch(value, false);
+            }}
+          >
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
-              aria-label="Search"
-              placeholder="Search loan, borrower, id… (demo)"
+              aria-label="Search loans"
+              placeholder="Search loan, borrower, id…"
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                goToSearch(e.target.value, true);
+              }}
               className="w-full rounded-xl border bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-slate-300"
             />
-          </div>
+          </form>
         </div>
 
         <nav className="ml-auto flex items-center gap-2">
@@ -51,10 +83,6 @@ export default function TopNav() {
           >
             Alerts
           </NavLink>
-
-          <span className="hidden rounded-full border bg-slate-50 px-2.5 py-1 text-xs text-slate-600 md:inline-flex">
-            Demo Mode
-          </span>
         </nav>
       </div>
     </header>

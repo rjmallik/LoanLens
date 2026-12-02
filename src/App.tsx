@@ -20,7 +20,8 @@ export default function App() {
       </main>
       <footer className="border-t bg-white">
         <div className="mx-auto max-w-7xl px-4 py-6 text-sm text-slate-500">
-          LoanLens (Demo) • Explainable Loan Monitoring & Document Signals
+          LoanLens • Explainable Loan Monitoring — risk scores are computed from payment, covenant, document and
+          exposure signals, with the evidence shown for every score.
         </div>
       </footer>
     </div>

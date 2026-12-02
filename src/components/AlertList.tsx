@@ -12,10 +12,12 @@ function severityStyle(sev: Alert["severity"]) {
 
 export default function AlertList({
   alerts,
-  onResolve
+  onResolve,
+  onReopen
 }: {
   alerts: Alert[];
   onResolve: (id: string) => void;
+  onReopen: (id: string) => void;
 }) {
   return (
     <Card title="Alerts" subtitle="Triage risk signals and route to the right owner">
@@ -65,9 +67,17 @@ export default function AlertList({
                   Mark Resolved
                 </button>
               ) : (
-                <span className="rounded-xl border bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                  Resolved
-                </span>
+                <>
+                  <span className="rounded-xl border bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                    Resolved
+                  </span>
+                  <button
+                    onClick={() => onReopen(a.id)}
+                    className="rounded-xl border bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Reopen
+                  </button>
+                </>
               )}
             </div>
           </div>

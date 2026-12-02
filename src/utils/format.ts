@@ -17,3 +17,8 @@ export function daysBetween(aIso: string, bIso: string): number {
   const diff = b - a;
   return Math.round(diff / (1000 * 60 * 60 * 24));
 }
+
+/** Format a 0..1 fraction as a percentage, e.g. 0.123 -> "12.3%". */
+export function formatPct(n: number, digits = 1): string {
+  return `${(n * 100).toFixed(digits)}%`;
+}
